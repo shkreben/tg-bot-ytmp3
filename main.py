@@ -52,20 +52,29 @@ def extract_ids(text: str) -> list[str]:
 def download_audio(video_id: str, out_dir: str):
     url = f"https://www.youtube.com/watch?v={video_id}"
 
+    title = None
     try:
         title = subprocess.run(
-            ["yt-dlp", "--print", "title", "--no-playlist", url],
+            [
+                "yt-dlp",
+                "--print", "title",
+                "--no-playlist",
+                "--extractor-args", "youtube:player_client=android,web_creator",
+                url
+            ],
             capture_output=True, text=True, check=True, timeout=30
         ).stdout.strip()
     except subprocess.CalledProcessError as e:
         print(f"yt-dlp failed to get title for {video_id}: {e.stderr}")
-        return None
     except subprocess.TimeoutExpired:
-        print(f"yt-dlp timed out for {video_id}")
-        return None
+        print(f"yt-dlp timed out getting title for {video_id}")
     except Exception as e:
         print(f"Error fetching title for {video_id}: {e}")
-        return None
+
+    # Fallback to video_id if title fetching failed
+    if not title:
+        title = video_id
+        print(f"Using fallback title '{video_id}' for downloading")
     
     safe = sanitize_title(title)
 
@@ -74,6 +83,7 @@ def download_audio(video_id: str, out_dir: str):
         "yt-dlp", "-x", "--audio-format", "mp3",
         "--audio-quality", AUDIO_QUALITY,
         "--no-playlist",
+        "--extractor-args", "youtube:player_client=android,web_creator",
         "-o", tmpl,
         url,
     ]
