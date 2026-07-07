@@ -52,10 +52,21 @@ def extract_ids(text: str) -> list[str]:
 def download_audio(video_id: str, out_dir: str):
     url = f"https://www.youtube.com/watch?v={video_id}"
 
-    title = subprocess.run(
-        ["yt-dlp", "--print", "title", "--no-playlist", url],
-        capture_output=True, text=True, check=True
-    ).stdout.strip()
+    try:
+        title = subprocess.run(
+            ["yt-dlp", "--print", "title", "--no-playlist", url],
+            capture_output=True, text=True, check=True, timeout=30
+        ).stdout.strip()
+    except subprocess.CalledProcessError as e:
+        print(f"yt-dlp failed to get title for {video_id}: {e.stderr}")
+        return None
+    except subprocess.TimeoutExpired:
+        print(f"yt-dlp timed out for {video_id}")
+        return None
+    except Exception as e:
+        print(f"Error fetching title for {video_id}: {e}")
+        return None
+    
     safe = sanitize_title(title)
 
     tmpl = os.path.join(out_dir, f"{safe}.%(ext)s")
@@ -66,9 +77,22 @@ def download_audio(video_id: str, out_dir: str):
         "-o", tmpl,
         url,
     ]
-    subprocess.run(cmd, check=True, capture_output=True, text=True)
+    
+    try:
+        subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=300)
+    except subprocess.CalledProcessError as e:
+        print(f"yt-dlp failed to download {video_id}: {e.stderr}")
+        return None
+    except subprocess.TimeoutExpired:
+        print(f"yt-dlp download timed out for {video_id}")
+        return None
+    except Exception as e:
+        print(f"Error downloading {video_id}: {e}")
+        return None
+    
     files = list(Path(out_dir).glob("*.mp3"))
     if not files:
+        print(f"No MP3 file found for {video_id}")
         return None
     return str(files[0]), title
 
