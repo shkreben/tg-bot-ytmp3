@@ -35,4 +35,5 @@ jobs:
           AUDIO_SPEED: ${{ vars.AUDIO_SPEED || '1' }}
           AUDIO_BITRATE: ${{ vars.AUDIO_BITRATE || '128' }}
           ALLOWED_TG_USER_IDS: ${{ secrets.ALLOWED_TG_USER_IDS }}
+          YOUTUBE_COOKIES: ${{ secrets.YOUTUBE_COOKIES }}
         run: python main.py

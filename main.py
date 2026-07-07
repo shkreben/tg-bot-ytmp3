@@ -24,6 +24,8 @@ ALLOWED_USERS = None
 if ALLOWED_USERS_RAW:
     ALLOWED_USERS = {int(x.strip()) for x in ALLOWED_USERS_RAW.split(",") if x.strip()}
 
+YOUTUBE_COOKIES = os.environ.get("YOUTUBE_COOKIES", "")
+
 PATTERNS = [
     re.compile(r"(?:https?://)?(?:www\.)?youtube\.com/watch\?v=([\w-]+)"),
     re.compile(r"(?:https?://)?(?:www\.)?youtube\.com/live/(?:v=)?([\w-]+)"),
@@ -52,16 +54,26 @@ def extract_ids(text: str) -> list[str]:
 def download_audio(video_id: str, out_dir: str):
     url = f"https://www.youtube.com/watch?v={video_id}"
 
+    # Handle cookies for YouTube bot detection
+    cookies_path = None
+    if YOUTUBE_COOKIES:
+        cookies_path = Path(out_dir) / "cookies.txt"
+        cookies_path.write_text(YOUTUBE_COOKIES)
+
     title = None
     try:
+        cmd_title = [
+            "yt-dlp",
+            "--print", "title",
+            "--no-playlist",
+            "--extractor-args", "youtube:player_client=android,web_creator",
+            url
+        ]
+        if cookies_path:
+            cmd_title.extend(["--cookies", str(cookies_path)])
+
         title = subprocess.run(
-            [
-                "yt-dlp",
-                "--print", "title",
-                "--no-playlist",
-                "--extractor-args", "youtube:player_client=android,web_creator",
-                url
-            ],
+            cmd_title,
             capture_output=True, text=True, check=True, timeout=30
         ).stdout.strip()
     except subprocess.CalledProcessError as e:
@@ -87,6 +99,8 @@ def download_audio(video_id: str, out_dir: str):
         "-o", tmpl,
         url,
     ]
+    if cookies_path:
+        cmd.extend(["--cookies", str(cookies_path)])
     
     try:
         subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=300)
